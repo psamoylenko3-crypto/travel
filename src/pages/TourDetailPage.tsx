@@ -33,12 +33,26 @@ interface TourDetailPageProps {
 const TourDetailPage: React.FC<TourDetailPageProps> = ({ tour, onBack }) => {
   const { user } = useAuth();
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [selectedDateId, setSelectedDateId] = useState<string>('');
   const [showJoinModal, setShowJoinModal] = useState(false);
   const [joinMessage, setJoinMessage] = useState('');
   const [showFullGallery, setShowFullGallery] = useState(false);
   const [showBookingModal, setShowBookingModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [currentBooking, setCurrentBooking] = useState<BookingRequest | null>(null);
+
+  // Выбираем первую доступную дату по умолчанию
+  React.useEffect(() => {
+    const firstAvailableDate = tour.dates.find(date => 
+      date.status === 'available' && date.currentParticipants < date.maxParticipants
+    );
+    if (firstAvailableDate && !selectedDateId) {
+      setSelectedDateId(firstAvailableDate.id);
+    }
+  }, [tour.dates, selectedDateId]);
+
+  const selectedDate = tour.dates.find(date => date.id === selectedDateId);
+  const currentParticipants = selectedDate ? selectedDate.participants : [];
 
   const getDifficultyColor = (difficulty: string) => {
     switch (difficulty) {
@@ -57,31 +71,6 @@ const TourDetailPage: React.FC<TourDetailPageProps> = ({ tour, onBack }) => {
       default: return difficulty;
     }
   };
-
-  const mockParticipants: User[] = [
-    {
-      id: '1',
-      name: 'Анна Петрова',
-      email: 'anna@example.com',
-      avatar: 'https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg?auto=compress&cs=tinysrgb&w=150',
-      rating: 4.8,
-      reviewsCount: 23,
-      location: 'Москва',
-      joinedDate: '2023-01-15',
-      verified: true
-    },
-    {
-      id: '2',
-      name: 'Михаил Иванов',
-      email: 'michael@example.com',
-      avatar: 'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=150',
-      rating: 4.6,
-      reviewsCount: 18,
-      location: 'Санкт-Петербург',
-      joinedDate: '2022-08-22',
-      verified: true
-    }
-  ];
 
   const tourIncludes = [
     'Проживание в указанных местах',
@@ -102,6 +91,10 @@ const TourDetailPage: React.FC<TourDetailPageProps> = ({ tour, onBack }) => {
   const handleJoinTour = () => {
     if (!user) {
       alert('Для участия в туре необходимо войти в аккаунт');
+      return;
+    }
+    if (!selectedDateId) {
+      alert('Пожалуйста, выберите дату тура');
       return;
     }
     setShowBookingModal(true);
@@ -325,17 +318,23 @@ const TourDetailPage: React.FC<TourDetailPageProps> = ({ tour, onBack }) => {
                 {tour.dates.map((date) => (
                   <div
                     key={date.id}
+                    onClick={() => setSelectedDateId(date.id)}
                     className={`border rounded-xl p-4 ${
-                      date.status === 'available' && date.currentParticipants < date.maxParticipants
-                        ? 'border-green-200 bg-green-50'
+                      selectedDateId === date.id
+                        ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-200'
+                        : date.status === 'available' && date.currentParticipants < date.maxParticipants
+                        ? 'border-green-200 bg-green-50 hover:border-green-300'
                         : date.status === 'full' || date.currentParticipants >= date.maxParticipants
-                        ? 'border-red-200 bg-red-50'
-                        : 'border-gray-200 bg-gray-50'
+                        ? 'border-red-200 bg-red-50 hover:border-red-300'
+                        : 'border-gray-200 bg-gray-50 hover:border-gray-300'
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex-1">
                         <div className="flex items-center mb-2">
+                          <div className={`w-4 h-4 rounded-full mr-3 ${
+                            selectedDateId === date.id ? 'bg-blue-500' : 'bg-gray-300'
+                          }`}></div>
                           <span className="font-medium text-gray-900">
                             {new Date(date.startDate).toLocaleDateString('ru-RU', {
                               day: 'numeric',
@@ -360,6 +359,11 @@ const TourDetailPage: React.FC<TourDetailPageProps> = ({ tour, onBack }) => {
                               : 'Отменено'
                             }
                           </span>
+                          {selectedDateId === date.id && (
+                            <span className="ml-2 px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-medium">
+                              Выбрано
+                            </span>
+                          )}
                         </div>
                         <div className="flex items-center space-x-4 text-sm text-gray-600">
                           <span>
@@ -398,6 +402,19 @@ const TourDetailPage: React.FC<TourDetailPageProps> = ({ tour, onBack }) => {
                   </div>
                 ))}
               </div>
+              
+              {selectedDateId && (
+                <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-xl">
+                  <p className="text-sm text-blue-800">
+                    <strong>Выбранная дата:</strong> {selectedDate && (
+                      <>
+                        {new Date(selectedDate.startDate).toLocaleDateString('ru-RU')} - {new Date(selectedDate.endDate).toLocaleDateString('ru-RU')}
+                        {' '}({selectedDate.price.toLocaleString()} ₽ за человека)
+                      </>
+                    )}
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* Description */}
@@ -506,51 +523,59 @@ const TourDetailPage: React.FC<TourDetailPageProps> = ({ tour, onBack }) => {
             {/* Participants */}
             <div className="bg-white rounded-2xl p-6 shadow-sm">
               <h3 className="text-xl font-semibold text-gray-900 mb-6">
-                Участники ({mockParticipants.length} из {tour.maxParticipants})
+                Участники {selectedDate ? `(${selectedDate.currentParticipants} из ${selectedDate.maxParticipants})` : ''}
               </h3>
-              <div className="space-y-4">
-                {mockParticipants.map((participant) => (
-                  <div key={participant.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-xl hover:bg-gray-100 transition-colors">
-                    <div className="flex items-center">
-                      <img
-                        src={participant.avatar}
-                        alt={participant.name}
-                        className="h-12 w-12 rounded-full object-cover mr-4"
-                      />
-                      <div>
-                        <div className="flex items-center">
-                          <h4 className="font-medium text-gray-900">{participant.name}</h4>
-                          {participant.verified && (
-                            <Shield className="h-4 w-4 text-blue-500 ml-2" />
-                          )}
-                        </div>
-                        <div className="flex items-center text-sm text-gray-600">
-                          <Star className="h-3 w-3 text-yellow-400 mr-1" />
-                          <span>{participant.rating}</span>
-                          <span className="mx-2">•</span>
-                          <span>{participant.location}</span>
+              
+              {!selectedDateId ? (
+                <div className="text-center py-8">
+                  <Users className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                  <p className="text-gray-600">Выберите дату тура, чтобы увидеть участников</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {currentParticipants.map((participant) => (
+                    <div key={participant.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-xl hover:bg-gray-100 transition-colors">
+                      <div className="flex items-center">
+                        <img
+                          src={participant.avatar}
+                          alt={participant.name}
+                          className="h-12 w-12 rounded-full object-cover mr-4"
+                        />
+                        <div>
+                          <div className="flex items-center">
+                            <h4 className="font-medium text-gray-900">{participant.name}</h4>
+                            {participant.verified && (
+                              <Shield className="h-4 w-4 text-blue-500 ml-2" />
+                            )}
+                          </div>
+                          <div className="flex items-center text-sm text-gray-600">
+                            <Star className="h-3 w-3 text-yellow-400 mr-1" />
+                            <span>{participant.rating}</span>
+                            <span className="mx-2">•</span>
+                            <span>{participant.location}</span>
+                          </div>
                         </div>
                       </div>
+                      <button className="p-2 text-gray-600 hover:text-blue-500 hover:bg-blue-50 rounded-full transition-colors">
+                        <MessageCircle className="h-5 w-5" />
+                      </button>
                     </div>
-                    <button className="p-2 text-gray-600 hover:text-blue-500 hover:bg-blue-50 rounded-full transition-colors">
-                      <MessageCircle className="h-5 w-5" />
-                    </button>
-                  </div>
-                ))}
-                
-                {/* Empty slots */}
-                {Array.from({ length: tour.maxParticipants - tour.currentParticipants }, (_, index) => (
-                  <div key={`empty-${index}`} className="flex items-center p-4 border-2 border-dashed border-gray-300 rounded-xl">
-                    <div className="h-12 w-12 rounded-full bg-gray-200 mr-4 flex items-center justify-center">
-                      <Users className="h-6 w-6 text-gray-400" />
+                  ))}
+                  
+                  {/* Empty slots */}
+                  {selectedDate && Array.from({ length: selectedDate.maxParticipants - selectedDate.currentParticipants }, (_, index) => (
+                    <div key={`empty-${index}`} className="flex items-center p-4 border-2 border-dashed border-gray-300 rounded-xl">
+                      <div className="h-12 w-12 rounded-full bg-gray-200 mr-4 flex items-center justify-center">
+                        <Users className="h-6 w-6 text-gray-400" />
+                      </div>
+                      <div>
+                        <p className="text-gray-500 font-medium">Свободное место</p>
+                        <p className="text-sm text-gray-400">Ждём нового участника</p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-gray-500 font-medium">Свободное место</p>
-                      <p className="text-sm text-gray-400">Ждём нового участника</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
@@ -571,7 +596,7 @@ const TourDetailPage: React.FC<TourDetailPageProps> = ({ tour, onBack }) => {
                   <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
                     <span className="text-gray-600">Свободных мест:</span>
                     <span className="font-semibold text-green-600">
-                      {totalMaxParticipants - totalCurrentParticipants}
+                      {selectedDate ? selectedDate.maxParticipants - selectedDate.currentParticipants : 0}
                     </span>
                   </div>
                   <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
@@ -581,7 +606,13 @@ const TourDetailPage: React.FC<TourDetailPageProps> = ({ tour, onBack }) => {
                   <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
                     <span className="text-gray-600">Начало тура:</span>
                     <span className="font-semibold">
-                      {earliestDate ? new Date(earliestDate.startDate).toLocaleDateString('ru-RU') : 'Уточняется'}
+                      {selectedDate ? new Date(selectedDate.startDate).toLocaleDateString('ru-RU') : 'Выберите дату'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                    <span className="text-gray-600">Цена:</span>
+                    <span className="font-semibold text-blue-600">
+                      {selectedDate ? `${selectedDate.price.toLocaleString()} ₽` : 'Выберите дату'}
                     </span>
                   </div>
                 </div>
@@ -589,10 +620,12 @@ const TourDetailPage: React.FC<TourDetailPageProps> = ({ tour, onBack }) => {
                 <div className="space-y-3">
                   <button
                     onClick={handleJoinTour}
-                    disabled={availableDates.length === 0}
+                    disabled={!selectedDate || selectedDate.status !== 'available' || selectedDate.currentParticipants >= selectedDate.maxParticipants}
                     className="w-full bg-blue-600 text-white py-3 rounded-xl font-medium hover:bg-blue-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
                   >
-                    {availableDates.length === 0 ? 'Мест нет' : 'Забронировать место'}
+                    {!selectedDate ? 'Выберите дату' : 
+                     selectedDate.currentParticipants >= selectedDate.maxParticipants ? 'Мест нет' : 
+                     'Забронировать место'}
                   </button>
                   
                   <button className="w-full border border-gray-300 text-gray-700 py-3 rounded-xl font-medium hover:bg-gray-50 transition-colors">
@@ -686,6 +719,7 @@ const TourDetailPage: React.FC<TourDetailPageProps> = ({ tour, onBack }) => {
       {/* Booking Modal */}
       <BookingModal
         tour={tour}
+        selectedDateId={selectedDateId}
         isOpen={showBookingModal}
         onClose={() => setShowBookingModal(false)}
         onBookingComplete={handleBookingComplete}

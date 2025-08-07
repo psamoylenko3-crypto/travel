@@ -4,13 +4,14 @@ import { Tour, TourDate, BookingRequest } from '../types';
 
 interface BookingModalProps {
   tour: Tour;
+  selectedDateId?: string;
   isOpen: boolean;
   onClose: () => void;
   onBookingComplete: (booking: BookingRequest) => void;
 }
 
-const BookingModal: React.FC<BookingModalProps> = ({ tour, isOpen, onClose, onBookingComplete }) => {
-  const [selectedDateId, setSelectedDateId] = useState<string>('');
+const BookingModal: React.FC<BookingModalProps> = ({ tour, selectedDateId: initialSelectedDateId, isOpen, onClose, onBookingComplete }) => {
+  const [selectedDateId, setSelectedDateId] = useState<string>(initialSelectedDateId || '');
   const [participantsCount, setParticipantsCount] = useState(1);
   const [contactInfo, setContactInfo] = useState({
     phone: '',
@@ -18,6 +19,14 @@ const BookingModal: React.FC<BookingModalProps> = ({ tour, isOpen, onClose, onBo
     specialRequests: ''
   });
   const [currentStep, setCurrentStep] = useState<'dates' | 'details' | 'confirmation'>('dates');
+
+  // Обновляем выбранную дату при изменении пропса
+  React.useEffect(() => {
+    if (initialSelectedDateId) {
+      setSelectedDateId(initialSelectedDateId);
+      setCurrentStep(initialSelectedDateId ? 'details' : 'dates');
+    }
+  }, [initialSelectedDateId]);
 
   if (!isOpen) return null;
 

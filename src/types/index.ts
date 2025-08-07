@@ -38,6 +38,7 @@ export interface TourDate {
   currentParticipants: number;
   price: number;
   status: 'available' | 'full' | 'cancelled';
+  participants: User[];
 }
 
 export interface BookingRequest {
